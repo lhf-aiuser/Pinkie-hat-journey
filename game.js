@@ -2,10 +2,15 @@ const T = 48;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 
 const MONSTERS = {
-  '1': { n: '風團精', kind: 'wind', hp: 20, atk: 15, def: 0 }
+  '1': { n: '風團精', kind: 'wind',    hp: 28,  atk: 17, def: 1  },
+  '2': { n: '雷精',   kind: 'thunder', hp: 50,  atk: 30, def: 4  },
+  '3': { n: '眠精',   kind: 'sleep',   hp: 60,  atk: 24, def: 6  },
+  '4': { n: '水精',   kind: 'water',   hp: 80,  atk: 36, def: 8  },
+  '5': { n: '火精',   kind: 'fire',    hp: 100, atk: 48, def: 10 }
 };
 
-const hero = { x: 0, y: 0, hp: 100, atk: 10, def: 10, ky: 0, kb: 0 };
+const hero = { x: 0, y: 0, hp: 80, atk: 10, def: 8, ky: 0, kb: 0 };
+const pet = { x: 0, y: 0 };
 let floor = 0, over = false;
 let maps = LEVELS.map(l => l.map.map(r => r.split('')));
 
@@ -13,25 +18,21 @@ let maps = LEVELS.map(l => l.map.map(r => r.split('')));
   maps[0].forEach((row, y) => row.forEach((c, x) => {
     if (c === 'P') { hero.x = x; hero.y = y; row[x] = '.'; }
   }));
+  pet.x = hero.x; pet.y = hero.y;
 })();
 
 function say(t) { document.getElementById('msg').textContent = t; }
+function theme() { return THEMES[floor] || THEMES[0]; }
 
 /* ---------- 繪圖工具 ---------- */
 const SKIN = '#8d5a3b', HAIR = '#2b1a14';
-
-function circ(x, y, r, f) {
-  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = f; ctx.fill();
-}
-function box(x, y, w, h, r, f) {
-  ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fillStyle = f; ctx.fill();
-}
+function circ(x, y, r, f) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = f; ctx.fill(); }
+function box(x, y, w, h, r, f) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fillStyle = f; ctx.fill(); }
 function poly(pts, f) {
   ctx.beginPath();
   pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
   ctx.closePath(); ctx.fillStyle = f; ctx.fill();
 }
-
 function face(cx, cy, s) {
   circ(cx - 6 * s, cy, 2.6 * s, '#3e2723'); circ(cx + 6 * s, cy, 2.6 * s, '#3e2723');
   circ(cx - 5 * s, cy - s, s, '#fff'); circ(cx + 7 * s, cy - s, s, '#fff');
@@ -54,6 +55,20 @@ function drawPinkie(x, y) {
   circ(cx - 14, cy - 4, 4, HAIR); circ(cx + 14, cy - 4, 4, HAIR);
   circ(cx - 14, cy - 8, 3.5, '#ff6fa5'); circ(cx + 14, cy - 8, 3.5, '#ff6fa5');
   face(cx, cy - 1, 1);
+}
+
+/* ---------- 寵物:小獅仔 ---------- */
+function drawPet(x, y) {
+  const cx = x + T / 2, cy = y + T / 2 + 4;
+  poly([[cx - 10, cy - 4], [cx - 26, cy - 14], [cx - 20, cy + 2]], '#fff8e1');
+  poly([[cx + 10, cy - 4], [cx + 26, cy - 14], [cx + 20, cy + 2]], '#fff8e1');
+  circ(cx + 14, cy + 10, 4, '#ff9800');
+  circ(cx, cy + 4, 12, '#ffca28');
+  circ(cx - 8, cy - 9, 4.5, '#ffb300'); circ(cx + 8, cy - 9, 4.5, '#ffb300');
+  circ(cx, cy - 4, 11, '#ffd54f');
+  circ(cx - 4, cy - 5, 1.8, '#3e2723'); circ(cx + 4, cy - 5, 1.8, '#3e2723');
+  circ(cx, cy - 1, 2, '#ff7043');
+  circ(cx, cy + 12, 3, '#ff7043');
 }
 
 /* ---------- 精靈怪獸 ---------- */
@@ -102,6 +117,12 @@ function drawSpirit(x, y, mo) {
     ctx.fillStyle = '#5e35b1'; ctx.fill();
     poly([[cx - 14, cy - 6], [cx - 9, cy - 18], [cx - 3, cy - 8]], '#5e35b1');
     poly([[cx + 14, cy - 6], [cx + 9, cy - 18], [cx + 3, cy - 8]], '#5e35b1');
+  } else if (k === 'thunder') {
+    circ(cx - 9, cy - 4, 10, '#cfd8ff'); circ(cx + 2, cy - 8, 12, '#e3e8ff');
+    circ(cx + 12, cy - 3, 9, '#cfd8ff');
+    box(cx - 18, cy - 4, 34, 12, 6, '#cfd8ff');
+    poly([[cx + 2, cy + 4], [cx - 6, cy + 4], [cx - 2, cy + 12], [cx - 10, cy + 12], [cx + 4, cy + 22],
+          [cx + 1, cy + 14], [cx + 8, cy + 14]], '#ffd600');
   } else if (k === 'light') {
     for (let i = 0; i < 8; i++) {
       const a = i * Math.PI / 4;
@@ -148,21 +169,61 @@ function drawItem(c, x, y) {
   }
 }
 
+/* ---------- 主題:牆、地面裝飾 ---------- */
+function hash(x, y) { return (x * 73 + y * 151 + floor * 31) % 11; }
+
+function drawWall(px, py, x, y, th) {
+  const s = th.ws;
+  box(px + 1, py + 1, T - 2, T - 2, 6, th.wall);
+  if (s === 'brick') {
+    ctx.fillStyle = 'rgba(0,0,0,.15)';
+    ctx.fillRect(px + 2, py + T / 2, T - 4, 2);
+    ctx.fillRect(px + T / 3, py + 3, 2, T / 2 - 3);
+    ctx.fillRect(px + 2 * T / 3, py + T / 2, 2, T / 2 - 3);
+    if (hash(x, y) % 4 === 0) box(px + 16, py + 16, 14, 16, 3, '#fff59d');
+  } else if (s === 'hedge') {
+    [[12, 12], [34, 14], [22, 28], [10, 36], [36, 36]].forEach(p => circ(px + p[0], py + p[1], 8, '#81c784'));
+    if (hash(x, y) % 3 === 0) circ(px + 24, py + 20, 3.5, '#f48fb1');
+  } else if (s === 'stripe') {
+    for (let i = -1; i < 4; i++)
+      poly([[px + i * 14, py + T], [px + i * 14 + 7, py + T], [px + i * 14 + 7 + T, py], [px + i * 14 + T, py]], 'rgba(255,255,255,.55)');
+  } else if (s === 'crystal') {
+    poly([[px + 24, py + 6], [px + 38, py + 24], [px + 24, py + 42], [px + 10, py + 24]], 'rgba(255,255,255,.4)');
+    poly([[px + 24, py + 6], [px + 38, py + 24], [px + 24, py + 24]], 'rgba(255,255,255,.4)');
+  } else if (s === 'cloud') {
+    circ(px + 14, py + 28, 10, '#fff'); circ(px + 26, py + 22, 12, '#fff'); circ(px + 36, py + 30, 9, '#fff');
+  }
+  if (y === 0) poly([[px, py + 8], [px + T / 2, py - 6], [px + T, py + 8]], th.roof);
+}
+
+function drawDeco(type, px, py, th) {
+  const x = px + 12, y = py + 34;
+  if (type === 'lamp') { box(x - 1, y - 14, 3, 18, 1, '#78909c'); circ(x, y - 16, 5, '#ffe082'); }
+  else if (type === 'flower') { [[-4,0],[4,0],[0,-4],[0,4]].forEach(p => circ(x + p[0], y + p[1], 3, '#f48fb1')); circ(x, y, 2.5, '#fff59d'); }
+  else if (type === 'lolli') { box(x - 1, y - 2, 3, 14, 1, '#fff'); circ(x, y - 4, 6, '#f06292'); circ(x, y - 4, 2.5, '#fff'); }
+  else if (type === 'crystal') poly([[x, y - 12], [x + 6, y], [x, y + 6], [x - 6, y]], '#4dd0e1');
+  else if (type === 'gear') { circ(x, y, 7, '#bcaaa4'); circ(x, y, 3, th.fa); }
+  else if (type === 'shard') poly([[x - 6, y + 4], [x, y - 10], [x + 6, y + 4]], 'rgba(176,190,197,.9)');
+  else if (type === 'cloud') { circ(x - 4, y, 5, '#fff'); circ(x + 3, y - 2, 6, '#fff'); circ(x + 8, y + 1, 4, '#fff'); }
+  else if (type === 'moon') { circ(x, y, 6, '#fff59d'); circ(x + 3, y - 2, 5, th.fa); }
+  else if (type === 'star') poly([[x, y - 8], [x + 3, y - 2], [x + 8, y], [x + 3, y + 2], [x, y + 8], [x - 3, y + 2], [x - 8, y], [x - 3, y - 2]], '#ffd54f');
+}
+
 /* ---------- 主繪製 ---------- */
 function draw() {
-  const m = maps[floor];
+  const m = maps[floor], th = theme();
   ctx.clearRect(0, 0, cv.width, cv.height);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   m.forEach((row, y) => row.forEach((c, x) => {
     const px = x * T, py = y * T;
-    ctx.fillStyle = (x + y) % 2 ? '#fff5f9' : '#ffe9f2';
+    ctx.fillStyle = (x + y) % 2 ? th.fa : th.fb;
     ctx.fillRect(px, py, T, T);
-    if (c === '#') {
-      box(px + 1, py + 1, T - 2, T - 2, 8, '#f06292');
-      box(px + 4, py + 4, T - 8, 10, 5, 'rgba(255,255,255,.35)');
-    } else if (MONSTERS[c]) drawSpirit(px, py, MONSTERS[c]);
+    if (c === '#') drawWall(px, py, x, y, th);
+    else if (MONSTERS[c]) drawSpirit(px, py, MONSTERS[c]);
+    else if (c === '.') { if (hash(x, y) < 2) drawDeco(th.deco, px, py, th); }
     else drawItem(c, px, py);
   }));
+  if (pet.x !== hero.x || pet.y !== hero.y) drawPet(pet.x * T, pet.y * T);
   drawPinkie(hero.x * T, hero.y * T);
   document.getElementById('stats').innerHTML =
     `<span class="fl">✦ ${LEVELS[floor].name} ✦</span>` +
@@ -178,8 +239,9 @@ function fight(id) {
   const turns = Math.ceil(mo.hp / pd);
   const loss = (turns - 1) * md;
   if (loss >= hero.hp) { say(`打${mo.n}會輸(要蝕 ${loss} 血)!`); return false; }
-  hero.hp -= loss;
-  say(`打贏${mo.n}!蝕咗 ${loss} 血`);
+  hero.hp -= loss + 0;
+  hero.hp += 3;
+  say(`打贏${mo.n}!蝕咗 ${loss} 血,小獅仔幫你回 3 血 🦁`);
   return true;
 }
 
@@ -195,8 +257,8 @@ function move(dx, dy) {
   else if (MONSTERS[c]) { if (!fight(c)) return; }
   else if (c === 'Y') { hero.ky++; say('執到黃鎖匙'); }
   else if (c === 'B') { hero.kb++; say('執到藍鎖匙'); }
-  else if (c === 'r') { hero.hp += 50; say('紅藥水 +50 血'); }
-  else if (c === 'u') { hero.hp += 150; say('藍藥水 +150 血'); }
+  else if (c === 'r') { hero.hp += 40; say('紅藥水 +40 血'); }
+  else if (c === 'u') { hero.hp += 100; say('藍藥水 +100 血'); }
   else if (c === 'a') { hero.atk += 3; say('攻擊 +3'); }
   else if (c === 'd') { hero.def += 3; say('防禦 +3'); }
   else if (c === '>' || c === '<') {
@@ -207,10 +269,12 @@ function move(dx, dy) {
     maps[floor].forEach((row, y) => row.forEach((k, x) => {
       if (k === back) { hero.x = x; hero.y = y; }
     }));
+    pet.x = hero.x; pet.y = hero.y;
     draw(); return;
   }
   else if (c === 'H') { over = true; say('🎉 搵返頂帽!Pinkie 返到屋企喇!'); }
   m[ny][nx] = '.';
+  pet.x = hero.x; pet.y = hero.y;
   hero.x = nx; hero.y = ny;
   draw();
 }
