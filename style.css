@@ -1,0 +1,18 @@
+body{margin:0;padding:10px;text-align:center;font-family:"Noto Serif TC","PMingLiU",serif;color:#7b3f8c;
+ background:radial-gradient(circle at 20% 10%,#fff 0 1px,transparent 2px) 0 0/60px 60px,
+ radial-gradient(circle at 70% 60%,#fff 0 1.5px,transparent 2px) 0 0/90px 90px,
+ linear-gradient(180deg,#ffd6ea,#e8d4ff 55%,#cfe8ff)}
+h1{margin:6px 0;font-size:26px;letter-spacing:4px;color:#d81b7a;text-shadow:0 0 8px #fff,2px 2px 0 #fff}
+h1::before{content:"🪽 ✦ ";color:#f6b93b}
+h1::after{content:" ✦ 🪽";color:#f6b93b}
+#stats{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:8px auto;max-width:528px}
+#stats span{background:linear-gradient(#fff,#ffe3f1);border:2px solid #f6c453;border-radius:20px;padding:3px 12px;
+ font-size:15px;box-shadow:0 0 6px #fff,inset 0 0 4px #ffd1e8}
+#stats .fl{flex-basis:100%;background:#d81b7a;color:#fff;border-color:#f6c453;letter-spacing:3px}
+canvas{border:6px double #f6c453;border-radius:16px;background:#fff;max-width:100%;
+ box-shadow:0 0 0 3px #f48fb1,0 0 22px #fff,0 0 40px #e1bee7}
+#msg{min-height:30px;margin:10px auto;max-width:528px;padding:6px 12px;border:2px solid #f6c453;border-radius:14px;
+ background:rgba(255,255,255,.85);font-size:16px}
+#pad button{font-size:26px;margin:3px;border-radius:50%;width:56px;height:56px;border:3px solid #f6c453;
+ background:radial-gradient(#fff,#ffd1e8);box-shadow:0 0 8px #fff;cursor:pointer}
+#pad button:active{transform:scale(.92)}
